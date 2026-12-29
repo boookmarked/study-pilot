@@ -960,11 +960,7 @@ function updateSubjectStats(){
 
     subjects.forEach(subject=>{
 
-        const exam=new Date(subject.exam);
-
-        const diff=Math.ceil(
-            (exam-today)/(1000*60*60*24)
-        );
+        const diff=getDaysRemaining(subject.exam,today);
 
         if(diff>=0 && diff<=7){
 
@@ -1663,23 +1659,21 @@ if(resetBtn){
 // all read from buildStudyPlan())
 // ======================================
 
-function getDaysRemaining(dateString){
+// Inputs and focus history use YYYY-MM-DD. Compare both keys at UTC
+// midnight so the local calendar day is preserved even across DST.
+function calendarDaysBetween(startKey,endKey){
 
-const today=new Date();
-today.setHours(0,0,0,0);
-
-const target=new Date(dateString);
-target.setHours(0,0,0,0);
-
-return Math.round(
-(target-today)/(1000*60*60*24)
-);
+    return (Date.parse(endKey)-Date.parse(startKey))/(1000*60*60*24);
 
 }
 
-function getDeadlineScore(dateString){
+function getDaysRemaining(dateString,today=new Date()){
 
-const diffDays=getDaysRemaining(dateString);
+    return calendarDaysBetween(_dateKey(today),dateString);
+
+}
+
+function getDeadlineScore(diffDays){
 
 if(diffDays<0){
 return 150;
@@ -1736,8 +1730,8 @@ return;
 
 }
 
-const deadlineScore=
-getDeadlineScore(task.date);
+const daysRemaining=getDaysRemaining(task.date,today);
+const deadlineScore=getDeadlineScore(daysRemaining);
 
 let priorityBonus=10;
 
@@ -1780,7 +1774,7 @@ score:Math.round(score),
 
 deadline:task.date,
 
-daysRemaining:getDaysRemaining(task.date),
+daysRemaining,
 
 estimatedHours,
 
@@ -1806,9 +1800,8 @@ return;
 
 }
 
-const deadlineScore=
-
-getDeadlineScore(subject.exam);
+const daysLeft=getDaysRemaining(subject.exam,today);
+const deadlineScore=getDeadlineScore(daysLeft);
 
 // Difficulty multiplier for priority scoring (unchanged)
 let difficultyMultiplier=1.0;
@@ -1835,15 +1828,6 @@ Math.min(remaining*0.5,10);
 const score=
 
 (deadlineScore*difficultyMultiplier)+workloadScore;
-
-const examDate=new Date(subject.exam);
-examDate.setHours(0,0,0,0);
-
-const daysLeft=Math.round(
-
-(examDate-today)/(1000*60*60*24)
-
-);
 
 // ── CHAPTER DEADLINE ALGORITHM ──
 // studyFraction: portion of available days used for chapter work.
@@ -1878,7 +1862,7 @@ if(daysLeft<=0){
         title:subject.name,
         score:Math.round(score),
         deadline:subject.exam,
-        daysRemaining:getDaysRemaining(subject.exam),
+        daysRemaining:daysLeft,
         estimatedHours,
         completed:false,
         difficulty:subject.difficulty,
@@ -1957,7 +1941,7 @@ score:Math.round(score),
 
 deadline:subject.exam,
 
-daysRemaining:getDaysRemaining(subject.exam),
+daysRemaining:daysLeft,
 
 estimatedHours,
 
@@ -2190,10 +2174,7 @@ function daysSinceDate(dateStr, todayDate){
 
     if(!dateStr) return null;
 
-    const d = new Date(dateStr);
-    d.setHours(0,0,0,0);
-
-    return Math.round((todayDate-d)/(1000*60*60*24));
+    return calendarDaysBetween(dateStr,_dateKey(todayDate));
 
 }
 
@@ -2250,7 +2231,7 @@ function buildDailyFocus(plan){
 
         const ct=subject.chapterTarget;
 
-        const deadlineScore=getDeadlineScore(subject.deadline);
+        const deadlineScore=getDeadlineScore(subject.daysRemaining);
         const paceRiskScore=getPaceRiskScore(ct);
         const remainingWeight=Math.min(subject.remainingChapters*0.5,10);
         const difficultyBonus=getDifficultyBonus(subject.difficulty);
